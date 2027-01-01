@@ -374,8 +374,8 @@ const PROJECTS = [
   // media: a folder in media holding loop.mp4 (small and silent, the frame view) and poster.jpg. blob: the full film for the project page
   // v: raise it when a file is replaced under the same name, so nobody keeps playing the copy their browser saved
   // page: what sits under the film (see "project pages" below). soon: the film is not there yet. mute: the film has no sound.
-  // openAt: second of the loop shown as the live stripe in the opening, when the project comes first
-  { title: "Out & About", year: "2026", tag: "interfaces", media: "out-and-about", openAt: 28.05, blob: "out-and-about-8efe37af.mp4", ratio: 4 / 3, page: { cue: 39, sections: [
+  // openAt: second of the loop shown as the live stripe in the opening, when the project comes first. Left out: the film starts from 0:00
+  { title: "Out & About", year: "2026", tag: "interfaces", media: "out-and-about", blob: "out-and-about-8efe37af.mp4", ratio: 4 / 3, page: { cue: 39, sections: [
     { name: "About", about: "Plans with friends usually die in the group chat. Out & About splits the day into nine steps and gives each one its own character. They only turn up when something has actually happened: a place is found, a vote closes, everyone says yes.",
       facts: ["App concept", "Interface design, character design, animation", "After Effects"] },
     { name: "Screens", phones: true },
@@ -2165,7 +2165,6 @@ async function playOpening(name) {
       return [anim(s, [{ clipPath: up > 0 ? "inset(100% 0 0 0)" : "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0 0)" }], t), anim(d, [{ transform: `translateY(${up * 45}%)` }, { transform: "none" }], { ...t, duration: 900 })]; });
     await wait((N - 1) * 85 + 520);      // the last one is still settling when the next move starts, so it never stops dead
     if (!on()) return;
-    go();
     const io = k => k < .5 ? 8 * k ** 4 : 1 - (-2 * k + 2) ** 4 / 2;
 
     if (S.ending === "shuffle") {
@@ -2188,6 +2187,7 @@ async function playOpening(name) {
         place(w);
         const calm = clamp01(k / (ripple ? .16 : .5)); const end = 1 - clamp01((k - .8) / .2); lit(i => i ? end * Math.max(swell(i), ripple ? 1 - calm : 1 - calm - i * .04) : ripple ? Math.max(swell(0), 1 - calm, clamp01((k - .5) * 5)) : 1); });
     }
+    if (on()) go();      // the film waits on its first frame until it fills the frame, so its start is never missed
   }
 
   else if (name === "numbers") {
