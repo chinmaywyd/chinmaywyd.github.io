@@ -257,6 +257,8 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentEl
   .reel-frame { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; cursor: pointer; touch-action: none; }
   .reel-frame:hover { opacity: 1; }
   .reel-s { position: absolute; inset: 0; will-change: transform; }
+  .reel-s .still { position: absolute; left: 0; top: 50%; width: 100%; height: auto; transform: translateY(-50%); pointer-events: none; }      /* a picture standing in for a film still to come: always its full width */
+  .art.soon .still { display: block; width: 100%; height: 100%; object-fit: cover; }
   .reel-s video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
   /* the numerals run edge to edge: I starts at the picture's left edge, the last one ends at its right, equal gaps between */
   .reel-ruler { display: flex; justify-content: space-between; height: calc(var(--rh) * 1.16); margin-top: 12px; }
@@ -389,7 +391,7 @@ const PROJECTS = [
     { name: "Stills", grids: [{ n: 1, r: 16 / 9, src: [PG + "speaker/smoke-silver.jpg"] }, { n: 2, r: 4 / 5, src: [PG + "speaker/inside.webp", PG + "speaker/horn-2.jpg"] }] },
   ] } },
   { title: "Another Round", year: "2026", tag: "motion", media: "another-round", blob: "another-round-dfb5fe2b.mp4", v: 2, ratio: 16 / 9, mute: true, text: "It's late, he's asleep over his noodles, and at the far end of the counter the cook is still chopping. A 15-second loop, made for the fun of it." },
-  { title: "Figment Bridge", year: "2026", tag: "tools", ratio: 16 / 9, soon: "Film", strip: PG + "figment/strip.jpg", page: { sections: [
+  { title: "Figment Bridge", year: "2026", tag: "tools", ratio: 4 / 3, soon: "Film", still: PG + "figment/placeholder.svg", strip: PG + "figment/strip.jpg", page: { sections: [
     { name: "About", about: "Figment Bridge moves designs from Figma into After Effects or Blender, ready to animate. Live Sync keeps both sides connected, so a late design change never means starting over. I built it to replace Overlord in my own work, and now other people work with it too.",
       facts: ["Design tool, on sale now", "Concept, development, interface design, animation", "After Effects"] },
     { name: "UI", panels: [      // file, colour behind it (all from the film), what it shows
@@ -967,7 +969,7 @@ function renderSlide(loop) {
   vSlide.abort(); vSlide = new AbortController(); vPaused = false;
   const once = { once: true, signal: vSlide.signal };
   vFilm.loop = true;
-  if (it.soon) { clearTimeout(vFade); vFilm.pause(); vArt.innerHTML = slotBox(it.soon, vRatio); }
+  if (it.soon) { clearTimeout(vFade); vFilm.pause(); vArt.innerHTML = it.still ? `<img class="still" src="${it.still}" alt="${it.title}, film coming soon">` : slotBox(it.soon, vRatio); }
   else {
   if (!it.ratio) film.addEventListener("loadedmetadata", () => { vRatio = film.videoWidth / film.videoHeight; layoutArt(); }, once);
   if (!same) {
@@ -1742,6 +1744,7 @@ function reelTick(dt) {
     if (!s) {
       s = { el: document.createElement("div"), t: now }; s.el.className = "reel-s"; s.el.style.background = colourOf(reelList[i].node);
       rFrame.appendChild(s.el); rSlides.set(i, s);
+      if (reelList[i].still) { s.el.style.background = "#000"; s.el.appendChild(Object.assign(new Image(), { className: "still", src: reelList[i].still, alt: "" })); }
     }
     if (!s.v && !reelList[i].soon && now - s.t > 120) {                                 // racing along the ruler shows plain colour, not 23 loading videos
       s.v = Object.assign(document.createElement("video"), { src: mediaOf(reelList[i], hqOk(reelList[i]) && reelList[i].hqSeen ? HQ : "loop.mp4"), muted: true, loop: true, playsInline: true, preload: "auto" });
