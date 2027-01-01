@@ -191,6 +191,10 @@
   .v-more .about dl div { position: relative; padding: .7em 1em 0 0; } .v-more .about dl div::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: #fff; transform-origin: 0 0; }
   .v-more .about dt { opacity: .5; } .v-more .about dd { margin-top: .15em; text-wrap: balance; }
   .v-more .wait p span, .v-more .wait dl > div > * { visibility: hidden; } .v-more .wait dl div::before { transform: scaleX(0); }
+  /* letter blocks: painted over the real words, which stay whole so the spacing never shifts when they land */
+  .v-more .about p .row { position: relative; }
+  .v-more .about p .lb { position: absolute; inset: 0; display: block; pointer-events: none; }
+  .v-more .about p .lb i { position: absolute; top: 0; height: 100%; font-style: normal; letter-spacing: 0; text-align: center; white-space: pre; visibility: hidden; }
   /* one sheet for logo, screens and characters: hairlines, no gaps */
   .v-more .sheetbox { container-type: inline-size; }
   .v-more .panel img { position: absolute; left: 50%; top: 50%; width: 72%; height: auto; translate: -50% -50%; } .v-big.panel { padding: 8vmin; }      /* interface panels: one scale for all, on colour because they are black */
@@ -385,7 +389,7 @@ const PROJECTS = [
   ] } },
   { title: "Another Round", year: "2026", tag: "motion", media: "another-round", blob: "another-round-dfb5fe2b.mp4", v: 2, ratio: 16 / 9, mute: true, text: "It's late, he's asleep over his noodles, and at the far end of the counter the cook is still chopping. A 15-second loop, made for the fun of it." },
   { title: "Signet", year: "2026", tag: "motion", media: "signet", openAt: 13.72, blob: "signet-2k-e1ee88ba.mp4", hq: true, ratio: 16 / 9, page: { cue: 68.9, sections: [
-    { name: "About", about: "An ordinary rainy day in Japan that slowly turns into a festival. An old folk song, Kushimoto Bushi, sets the pace, and everything is drawn in seven flat colours and a lot of grain.",
+    { name: "About", about: "Rain usually cancels the festival. Here, it starts one. It all began in pencil, then I kept taking things away until only bold shapes and seven colours were left. An umbrella, a wheel, a drum, the moon: all one circle, each with its own beat to hit.",
       facts: ["Experimental short film", "Art direction, animation", "After Effects"] },
     { name: "Making of", film: BLOB + "signet-making-of-22acc676.mp4", poster: PG + "signet/bts.jpg", r: 16 / 9 },
     { name: "Sketches", grids: [{ n: 3, src: seq(12, i => `${PG}signet/sketch-${i}.jpg`) }] },
@@ -1216,25 +1220,56 @@ function rewrap() {
   if (innerWidth === vWide) return; vWide = innerWidth;
   vMore.querySelectorAll(".about p").forEach(p => { if (p.querySelector(".row")) p.innerHTML = p.textContent.split(" ").map(w => `<span>${w}</span>`).join(" "); });
 }
-// the statement: words snap in with wide gaps, each line closes from the left like the rows of the opening, then the hairlines draw and the facts cut in
-const ABOUT = { gap: .1, pop: 24, hold: 260, line: 85, shut: 820 };      // gap: extra space between words at the start, in screen widths
+/* LETTER BLOCKS. Every letter goes through three steps: on a light block, on the dark colour, then the plain white letter.
+   Each word has one pair of colours, and several words run at once. The version with the gaps: labs-v52-gaps-text-before-letter-blocks.html */
+const LB = { letter: 34, word: 150, line: 95, light: 130, dark: 220 };      // ms: between letters, words and lines, then the length of each step
+const PAIRS = {      // [light, dark], from each project's own colours
+  "out-about": [["#E8FF00", "#5E5E5B"], ["#F6F5F1", "#7F7F7C"], ["#E8FF00", "#34342F"], ["#CFCFCB", "#5E5E5B"]],
+  speaker: [["#C9DDDA", "#F45333"], ["#C9DDDA", "#2F9A9B"], ["#F7B9A6", "#7B2138"], ["#E9D2C0", "#9A7258"]],
+  signet: [["#E6FF23", "#4829DB"], ["#FF8567", "#683316"], ["#CAD2C6", "#23595F"], ["#E6FF23", "#23595F"], ["#CAD2C6", "#4829DB"]],
+  "figment-bridge": [["#C1C1C1", "#FA4D16"], ["#83F749", "#75744D"], ["#FFC2DF", "#FB2593"], ["#83F749", "#2F6B1A"]],
+  other: [["#E4E4E4", "#5A5A5A"], ["#CFCFCF", "#3C3C3C"]],
+};
+function letterBlocks(p, pairs) {
+  const cells = [], words = [], range = document.createRange(); let end = 0;
+  const layers = [...p.querySelectorAll(".row")].map((row, r) => {
+    const box = row.getBoundingClientRect(), layer = document.createElement("span"); layer.className = "lb"; layer.setAttribute("aria-hidden", "true");
+    [...row.children].forEach((w, j) => {
+      const text = w.firstChild, wb = w.getBoundingClientRect(), [light, dark] = pairs[(j + r * 2) % pairs.length], at = r * LB.line + j * LB.word, word = { w, width: wb.width };
+      words.push(word); w.style.clipPath = "inset(-20% 100% -20% 0)";
+      [...text.data].forEach((c, k) => {
+        range.setStart(text, k); range.setEnd(text, k + 1); const b = range.getBoundingClientRect(), el = document.createElement("i");
+        // up to the next whole pixel, so no hairline shows between two blocks
+        const x0 = Math.round(b.left - box.left), x1 = Math.round(b.right - box.left); el.style.left = x0 + "px"; el.style.width = x1 - x0 + "px";
+        el.textContent = c; layer.append(el); const t = at + k * LB.letter; end = Math.max(end, t + LB.light + LB.dark);
+        cells.push({ el, light, dark, t, step: 0, word, right: b.right - wb.left, last: k === text.data.length - 1 });
+      });
+    });
+    return [row, layer];
+  });
+  layers.forEach(([row, layer]) => row.append(layer));
+  const t0 = performance.now();
+  const clear = () => { layers.forEach(([, l]) => l.remove()); words.forEach(o => { o.w.style.clipPath = ""; }); };
+  const frame = now => {
+    if (!layers[0][1].isConnected) return;
+    const t = now - t0;
+    for (const o of cells) {
+      const q = t - o.t, step = q < 0 ? 0 : q < LB.light ? 1 : q < LB.light + LB.dark ? 2 : 3;
+      if (step === o.step) continue; o.step = step; const s = o.el.style;
+      if (step === 3) { s.visibility = "hidden"; o.word.w.style.clipPath = o.last ? "none" : `inset(-20% ${o.word.width - o.right}px -20% -5%)`; continue; }
+      s.visibility = "visible"; s.background = step === 1 ? o.light : o.dark; s.color = step === 1 ? o.dark : o.light;
+    }
+    if (t < end) requestAnimationFrame(frame); else clear();
+  };
+  requestAnimationFrame(frame); return end;
+}
 function aboutIn(el) {
   const p = el.querySelector("p"), rows = new Map(); vWide = innerWidth;
   p.querySelectorAll("span").forEach(w => { const y = w.offsetTop; if (!rows.has(y)) rows.set(y, []); rows.get(y).push(w.outerHTML); });
   p.innerHTML = [...rows.values()].map(r => `<span class="row">${r.join(" ")}</span>`).join(" "); el.classList.remove("wait");
-  // every line starts with its gaps wide open to the left, its last word already in place, then snaps shut
-  const G = Math.max(innerWidth * ABOUT.gap, 64), n = p.children.length;
-  [...p.children].forEach((l, i) => [...l.children].forEach((w, j, all) => {
-    const back = all.length - 1 - j, x = `translateX(${-back * G}px)`, at = i * ABOUT.line + back * ABOUT.pop, go = ABOUT.hold + i * ABOUT.line * 2, T = go + ABOUT.shut, o = t => Math.min(1, t / T);
-    w.animate([
-      { opacity: 0, transform: x + " scale(.15)", offset: 0, easing: "steps(1, end)" },
-      { opacity: 1, transform: x + " scale(.15)", offset: o(at + 1), easing: "steps(1, end)" },
-      { opacity: 1, transform: x + " scale(.575)", offset: o(at + 60), easing: "steps(1, end)" },
-      { opacity: 1, transform: x + " scale(1)", offset: o(at + 120), easing: "linear" },
-      { opacity: 1, transform: x + " scale(1)", offset: o(Math.max(go, at + 121)), easing: "cubic-bezier(.8, 0, 0, 1)" },
-      { opacity: 1, transform: "none", offset: 1 }], { duration: T, fill: "backwards" });
-  }));
-  const base = ABOUT.hold + (n - 1) * ABOUT.line * 2 + ABOUT.shut * .5;
+  aboutFacts(el, letterBlocks(p, PAIRS[vList[vPos].slug] || PAIRS.other) * .55);
+}
+function aboutFacts(el, base) {
   el.querySelectorAll("dl div").forEach((d, i) => {
     d.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 620, delay: base + i * 90, easing: "cubic-bezier(.65, 0, .2, 1)", fill: "backwards", pseudoElement: "::before" });
     [...d.children].forEach(c => c.animate([{ visibility: "hidden" }, { visibility: "hidden" }], { duration: base + 330 + i * 90 }));
