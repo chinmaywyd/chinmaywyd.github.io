@@ -295,7 +295,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentEl
       <div class="pair">
         <div><button class="theme" id="theme" type="button">light</button></div>
         <div><a href="mailto:nocontextchinmay@gmail.com">mail</a><br><a href="https://instagram.com/chinmaywyd" target="_blank" rel="noopener">instagram</a></div>
-        <div><a href="https://instagram.com/nocontextchinmay" target="_blank" rel="noopener">nocontextchinmay</a><br><a href="https://instagram.com/chinmaywyd" target="_blank" rel="noopener">chinmaywyd</a></div>
+        <div><a href="mailto:nocontextchinmay@gmail.com">nocontextchinmay</a><br><a href="https://instagram.com/chinmaywyd" target="_blank" rel="noopener">chinmaywyd</a></div>
       </div>
     </div>
     <p class="statement">
@@ -346,7 +346,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentEl
   <section class="v-first">
     <div class="v-info"><p class="v-lines"></p><p class="v-text"></p></div>
     <div class="v-media"></div>
-    <button class="v-sound" type="button" aria-label="Sound" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H7L12 4V20L7 15H2Z"/><path class="on" d="M15 9H17V15H15ZM19 6H21V18H19Z"/><path class="off" d="M14.3 9.7L15.7 8.3L18 10.6L20.3 8.3L21.7 9.7L19.4 12L21.7 14.3L20.3 15.7L18 13.4L15.7 15.7L14.3 14.3L16.6 12Z"/></svg></button>
+    <button class="v-sound" type="button" aria-label="Sound" aria-pressed="true" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H7L12 4V20L7 15H2Z"/><path class="on" d="M15 9H17V15H15ZM19 6H21V18H19Z"/><path class="off" d="M14.3 9.7L15.7 8.3L18 10.6L20.3 8.3L21.7 9.7L19.4 12L21.7 14.3L20.3 15.7L18 13.4L15.7 15.7L14.3 14.3L16.6 12Z"/></svg></button>
     <button class="v-btn v-prev" type="button" aria-label="Previous"><svg aria-hidden="true"><line data-k="0" x1="100%" y1="50%" x2="0" y2="50%"/><line data-k="1.4" x1="0" y1="50%" x2="50%" y2="0"/><line data-k="1.4" x1="0" y1="50%" x2="50%" y2="100%"/></svg></button>
     <button class="v-btn v-next" type="button" aria-label="Next"><svg aria-hidden="true"><line data-k="0" x1="0" y1="50%" x2="100%" y2="50%"/><line data-k="1.4" x1="100%" y1="50%" x2="50%" y2="0"/><line data-k="1.4" x1="100%" y1="50%" x2="50%" y2="100%"/></svg></button>
   </section>
@@ -554,7 +554,7 @@ function audio() {
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 3;
     master = ac.createGain(); master.gain.value = .7; master.connect(comp).connect(ac.destination);
   }
-  if (ac.state !== "running") ac.resume();
+  if (ac.state !== "running") ac.resume().catch(() => {});
   return ac;
 }
 const ready = () => S.fx.sound && ac && ac.state === "running";
@@ -601,7 +601,11 @@ function hoverTick(kind) {
 }
 function setDrone() {}
 const wantDrone = () => false;
-addEventListener("pointerdown", () => { if (S.fx.sound) audio(); });
+// on from the start where the browser allows it. Most keep a page silent until the first click, tap or key, so any of those, anywhere, turns it on
+// (capture: the frame stops its own clicks from travelling up, which used to leave the ticks off until a project had been opened)
+const wakeSound = () => { if (S.fx.sound && !(ac && ac.state === "running")) audio(); };
+["pointerdown", "pointerup", "click", "keydown"].forEach(e => addEventListener(e, wakeSound, { capture: true, passive: true }));
+wakeSound();
 
 /* ---------- 01: footage ---------- */
 const videos = !S.fx.live ? [] : MEDIA.map(src => Object.assign(document.createElement("video"), { src, muted: true, loop: true, playsInline: true, autoplay: true, preload: "auto" }));
@@ -906,7 +910,7 @@ function liveGrain(it, film, art, signal) {
 // if the film storage is ever unreachable, the small silent loop plays instead of an empty frame
 vFilm.addEventListener("error", () => { if (vOpen && vFilm.src.startsWith(BLOB)) { vFilm.src = mediaOf(vList[vPos], "loop.mp4"); playFilm(vFilm); } });
 const vSound = viewer.querySelector(".v-sound");
-let vLoud = false, vPaused = false, vFade = 0, vSlide = new AbortController();
+let vLoud = true, vPaused = false, vFade = 0, vSlide = new AbortController();
 function fadeSound(to, ms, then) {
   clearTimeout(vFade);
   const from = vFilm.volume, t0 = performance.now();
@@ -973,8 +977,9 @@ function renderSlide(loop) {
   else {
   if (!it.ratio) film.addEventListener("loadedmetadata", () => { vRatio = film.videoWidth / film.videoHeight; layoutArt(); }, once);
   if (!same) {
-    clearTimeout(vFade); film.volume = 0; film.muted = !(vLoud && it.media); film.style.visibility = "";
+    clearTimeout(vFade); film.volume = 0; film.muted = !(vLoud && it.media && !it.mute); film.style.visibility = "";
     film.poster = it.media && !loop ? mediaOf(it, "poster.jpg") : ""; film.src = src;
+    film.load();      // asked for inside the click: Safari then lets it play with sound once it is ready
     if (!film.muted) fadeSound(1, 600);
   }
   vArt.appendChild(film);
