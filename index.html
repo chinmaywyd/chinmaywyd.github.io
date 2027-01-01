@@ -369,15 +369,8 @@ const PROJECTS = [
   // media: a folder in media holding loop.mp4 (small and silent, the frame view) and poster.jpg. blob: the full film for the project page
   // v: raise it when a file is replaced under the same name, so nobody keeps playing the copy their browser saved
   // page: what sits under the film (see "project pages" below). soon: the film is not there yet. mute: the film has no sound.
-  { title: "Signet", year: "2026", tag: "motion", media: "signet", blob: "signet-2k-e1ee88ba.mp4", hq: true, ratio: 16 / 9, page: { cue: 68.9, sections: [
-    { name: "About", about: "An ordinary rainy day in Japan that slowly turns into a festival. An old folk song, Kushimoto Bushi, sets the pace, and everything is drawn in seven flat colours and a lot of grain.",
-      facts: ["Experimental short film", "Art direction, animation", "After Effects"] },
-    { name: "Making of", film: BLOB + "signet-making-of-22acc676.mp4", poster: PG + "signet/bts.jpg", r: 16 / 9 },
-    { name: "Sketches", grids: [{ n: 3, src: seq(12, i => `${PG}signet/sketch-${i}.jpg`) }] },
-    { name: "Palette", palette: ["#102C30", "#683316", "#4829DB", "#99919E", "#FF8567", "#E6FF23", "#CAD2C6"] },
-  ] } },
-  { title: "Corpomator", year: "2026", tag: "motion", media: "corpomator", blob: "corpomator-ace15191.mp4", v: 2, ratio: 4 / 3, text: "A plugin I made to ease up my own workflow. It curves, staggers and times layers from one panel. It’s not for sale, but it got a film anyway, where every feature moves the way it really works." },
-  { title: "Out & About", year: "2026", tag: "interfaces", media: "out-and-about", blob: "out-and-about-8efe37af.mp4", ratio: 4 / 3, page: { cue: 39, sections: [
+  // openAt: second of the loop shown as the live stripe in the opening, when the project comes first
+  { title: "Out & About", year: "2026", tag: "interfaces", media: "out-and-about", openAt: 28.05, blob: "out-and-about-8efe37af.mp4", ratio: 4 / 3, page: { cue: 39, sections: [
     { name: "About", about: "Plans with friends usually die in the group chat. Out & About splits the day into nine steps and gives each one its own character. They only turn up when something has actually happened: a place is found, a vote closes, everyone says yes.",
       facts: ["App concept", "Interface design, character design, animation", "After Effects"] },
     { name: "Logo, screens, characters", sheet: true },
@@ -391,6 +384,14 @@ const PROJECTS = [
     { name: "Stills", grids: [{ n: 1, r: 16 / 9, src: [PG + "speaker/smoke-silver.jpg"] }, { n: 2, r: 4 / 5, src: [PG + "speaker/inside.webp", PG + "speaker/horn-2.jpg"] }] },
   ] } },
   { title: "Another Round", year: "2026", tag: "motion", media: "another-round", blob: "another-round-dfb5fe2b.mp4", v: 2, ratio: 16 / 9, mute: true, text: "It's late, he's asleep over his noodles, and at the far end of the counter the cook is still chopping. A 15-second loop, made for the fun of it." },
+  { title: "Signet", year: "2026", tag: "motion", media: "signet", openAt: 13.72, blob: "signet-2k-e1ee88ba.mp4", hq: true, ratio: 16 / 9, page: { cue: 68.9, sections: [
+    { name: "About", about: "An ordinary rainy day in Japan that slowly turns into a festival. An old folk song, Kushimoto Bushi, sets the pace, and everything is drawn in seven flat colours and a lot of grain.",
+      facts: ["Experimental short film", "Art direction, animation", "After Effects"] },
+    { name: "Making of", film: BLOB + "signet-making-of-22acc676.mp4", poster: PG + "signet/bts.jpg", r: 16 / 9 },
+    { name: "Sketches", grids: [{ n: 3, src: seq(12, i => `${PG}signet/sketch-${i}.jpg`) }] },
+    { name: "Palette", palette: ["#102C30", "#683316", "#4829DB", "#99919E", "#FF8567", "#E6FF23", "#CAD2C6"] },
+  ] } },
+  { title: "Corpomator", year: "2026", tag: "motion", media: "corpomator", blob: "corpomator-ace15191.mp4", v: 2, ratio: 4 / 3, text: "A plugin I made to ease up my own workflow. It curves, staggers and times layers from one panel. It’s not for sale, but it got a film anyway, where every feature moves the way it really works." },
   { title: "Figment Bridge", year: "2026", tag: "tools", ratio: 4 / 3, soon: "Film", still: PG + "figment/placeholder.svg", strip: PG + "figment/strip.jpg", page: { sections: [
     { name: "About", about: "Figment Bridge moves designs from Figma into After Effects or Blender, ready to animate. Live Sync keeps both sides connected, so a late design change never means starting over. I built it to replace Overlord in my own work, and now other people work with it too.",
       facts: ["Design tool, on sale now", "Concept, development, interface design, animation", "After Effects"] },
@@ -2103,7 +2104,7 @@ async function playOpening(name) {
 
   else if (name === "strips") {
     const v = film(), W = rFrame.clientWidth, HH = rFrame.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
-    if (v) { v.pause(); await soonOr(new Promise(r => { v.addEventListener("seeked", r, { once: true }); v.currentTime = v.duration > 15 ? 13.72 : 0;      // Signet: the umbrella from above
+    if (v) { v.pause(); await soonOr(new Promise(r => { v.addEventListener("seeked", r, { once: true }); v.currentTime = list[0].openAt || 0;
       }), 600); if (!on()) return; }
     // every strip is a window onto a whole picture, centred in it: widen the window and more of the picture shows, never stretched
     const strips = list.map((it, i) => {
