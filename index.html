@@ -189,12 +189,13 @@
   .v-more .about p span { display: inline-block; transform-origin: 0 100%; } .v-more .about p .row { display: block; width: fit-content; white-space: nowrap; will-change: transform; }
   .v-more .about dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--m); }
   .v-more .about dl div { position: relative; padding: .7em 1em 0 0; } .v-more .about dl div::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: #fff; transform-origin: 0 0; }
-  .v-more .about dt { opacity: .5; } .v-more .about dd { margin-top: .15em; text-wrap: balance; }
+  .v-more .about dt { color: rgb(255 255 255 / .5); } .v-more .about dd { margin-top: .15em; text-wrap: balance; }
   .v-more .wait p span, .v-more .wait dl > div > * { visibility: hidden; } .v-more .wait dl div::before { transform: scaleX(0); }
   /* letter blocks: painted over the real words, which stay whole so the spacing never shifts when they land */
-  .v-more .about p .row { position: relative; }
-  .v-more .about p .lb { position: absolute; inset: 0; display: block; pointer-events: none; }
-  .v-more .about p .lb i { position: absolute; top: 0; height: 100%; font-style: normal; letter-spacing: 0; text-align: center; white-space: pre; visibility: hidden; }
+  .v-more .about dl span { display: inline-block; } .v-more .about dl .row { display: block; width: fit-content; white-space: nowrap; }
+  .v-more .about .row { position: relative; }
+  .v-more .about .row .lb { position: absolute; inset: 0; display: block; pointer-events: none; }
+  .v-more .about .row .lb i { position: absolute; top: 0; height: 100%; font-style: normal; letter-spacing: 0; text-align: center; white-space: pre; visibility: hidden; }
   /* one sheet for logo, screens and characters: hairlines, no gaps */
   .v-more .sheetbox { container-type: inline-size; }
   .v-more .panel img { position: absolute; left: 50%; top: 50%; width: 72%; height: auto; translate: -50% -50%; } .v-big.panel { padding: 8vmin; }      /* interface panels: one scale for all, on colour because they are black */
@@ -1218,7 +1219,8 @@ function renderPage(it) {
 let vWide = innerWidth;
 function rewrap() {
   if (innerWidth === vWide) return; vWide = innerWidth;
-  vMore.querySelectorAll(".about p").forEach(p => { if (p.querySelector(".row")) p.innerHTML = p.textContent.split(" ").map(w => `<span>${w}</span>`).join(" "); });
+  vMore.querySelectorAll(".about .lb").forEach(l => l.remove());      // mid-animation: the blocks carry letters of their own
+  vMore.querySelectorAll(".about p, .about dt, .about dd").forEach(p => { if (p.querySelector(".row")) p.innerHTML = p.textContent.split(" ").map(w => `<span>${w}</span>`).join(" "); });
 }
 /* LETTER BLOCKS. Every letter goes through three steps: on a light block, on the dark colour, then the plain white letter.
    Each word has one pair of colours, and several words run at once. The version with the gaps: labs-v52-gaps-text-before-letter-blocks.html */
@@ -1230,17 +1232,17 @@ const PAIRS = {      // [light, dark], from each project's own colours
   "figment-bridge": [["#C1C1C1", "#FA4D16"], ["#83F749", "#75744D"], ["#FFC2DF", "#FB2593"], ["#83F749", "#2F6B1A"]],
   other: [["#E4E4E4", "#5A5A5A"], ["#CFCFCF", "#3C3C3C"]],
 };
-function letterBlocks(p, pairs) {
+function letterBlocks(p, pairs, wait = 0, shift = 0) {      // wait: ms before the first letter. shift: which pair the first word takes
   const cells = [], words = [], range = document.createRange(); let end = 0;
   const layers = [...p.querySelectorAll(".row")].map((row, r) => {
     const box = row.getBoundingClientRect(), layer = document.createElement("span"); layer.className = "lb"; layer.setAttribute("aria-hidden", "true");
     [...row.children].forEach((w, j) => {
-      const text = w.firstChild, wb = w.getBoundingClientRect(), [light, dark] = pairs[(j + r * 2) % pairs.length], at = r * LB.line + j * LB.word, word = { w, width: wb.width };
+      const text = w.firstChild, wb = w.getBoundingClientRect(), [light, dark] = pairs[(j + r * 2 + shift) % pairs.length], at = wait + r * LB.line + j * LB.word, word = { w, width: wb.width };
       words.push(word); w.style.clipPath = "inset(-20% 100% -20% 0)";
       [...text.data].forEach((c, k) => {
         range.setStart(text, k); range.setEnd(text, k + 1); const b = range.getBoundingClientRect(), el = document.createElement("i");
-        // up to the next whole pixel, so no hairline shows between two blocks
-        const x0 = Math.round(b.left - box.left), x1 = Math.round(b.right - box.left); el.style.left = x0 + "px"; el.style.width = x1 - x0 + "px";
+        // whole pixels of the screen, so no hairline shows between two blocks
+        const x0 = Math.round(b.left) - box.left, x1 = Math.round(b.right) - box.left; el.style.left = x0 + "px"; el.style.width = x1 - x0 + "px";
         el.textContent = c; layer.append(el); const t = at + k * LB.letter; end = Math.max(end, t + LB.light + LB.dark);
         cells.push({ el, light, dark, t, step: 0, word, right: b.right - wb.left, last: k === text.data.length - 1 });
       });
@@ -1263,16 +1265,20 @@ function letterBlocks(p, pairs) {
   };
   requestAnimationFrame(frame); return end;
 }
-function aboutIn(el) {
-  const p = el.querySelector("p"), rows = new Map(); vWide = innerWidth;
-  p.querySelectorAll("span").forEach(w => { const y = w.offsetTop; if (!rows.has(y)) rows.set(y, []); rows.get(y).push(w.outerHTML); });
-  p.innerHTML = [...rows.values()].map(r => `<span class="row">${r.join(" ")}</span>`).join(" "); el.classList.remove("wait");
-  aboutFacts(el, letterBlocks(p, PAIRS[vList[vPos].slug] || PAIRS.other) * .55);
+// puts every line of a text in its own row, so it can be animated and stays put afterwards
+function toRows(p) {
+  if (!p.querySelector("span")) p.innerHTML = p.textContent.split(" ").map(w => `<span>${w}</span>`).join(" ");
+  const rows = new Map(); p.querySelectorAll("span").forEach(w => { const y = w.offsetTop; if (!rows.has(y)) rows.set(y, []); rows.get(y).push(w.outerHTML); });
+  p.innerHTML = [...rows.values()].map(r => `<span class="row">${r.join(" ")}</span>`).join(" ");
 }
-function aboutFacts(el, base) {
-  el.querySelectorAll("dl div").forEach((d, i) => {
+// the statement in letter blocks, then the hairlines draw and the facts follow in the same blocks
+function aboutIn(el) {
+  const p = el.querySelector("p"), pairs = PAIRS[vList[vPos].slug] || PAIRS.other, facts = [...el.querySelectorAll("dl div")]; vWide = innerWidth;
+  [p, ...facts.flatMap(d => [...d.children])].forEach(toRows); el.classList.remove("wait");
+  const base = letterBlocks(p, pairs) * .55;
+  facts.forEach((d, i) => {
     d.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 620, delay: base + i * 90, easing: "cubic-bezier(.65, 0, .2, 1)", fill: "backwards", pseudoElement: "::before" });
-    [...d.children].forEach(c => c.animate([{ visibility: "hidden" }, { visibility: "hidden" }], { duration: base + 330 + i * 90 }));
+    [...d.children].forEach((c, k) => letterBlocks(c, pairs, base + 200 + i * 90 + k * LB.line, i + k));
   });
 }
 function palette(el) {
