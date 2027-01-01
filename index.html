@@ -196,12 +196,12 @@
   .v-more .about .row { position: relative; }
   .v-more .about .row .lb { position: absolute; inset: 0; display: block; pointer-events: none; }
   .v-more .about .row .lb i { position: absolute; top: 0; height: 100%; font-style: normal; letter-spacing: 0; text-align: center; white-space: pre; visibility: hidden; }
-  /* one sheet for logo, screens and characters: hairlines, no gaps */
-  .v-more .sheetbox { container-type: inline-size; }
+  /* screens: ten equal cards on yellow, the logo first, then the nine steps of the day. One gap everywhere: between the cards and around them */
+  .v-more .phones { --g: clamp(10px, 1.7vw, 36px); display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--g); padding: var(--g); background: #E8FF00; } .v-more .phones .t { background: #fff; }
+  .v-more .phones .logo { background: #080808; display: grid; place-items: center; cursor: default; } .v-more .phones .logo img { width: 72%; height: auto; }
+  /* characters: three across, hairlines between them */
   .v-more .panel img { position: absolute; left: 50%; top: 50%; width: 72%; height: auto; translate: -50% -50%; } .v-big.panel { padding: 8vmin; }      /* interface panels: one scale for all, on colour because they are black */
-  .v-more .sheet { display: grid; grid-auto-rows: 25cqw; grid-template-columns: repeat(5, 1fr); grid-auto-flow: dense; background: #080808; gap: 1px; border: 1px solid #080808; }
-  .v-more .sheet .t { aspect-ratio: auto; background: #F6F5F1; } .v-more .sheet .s { grid-row: span 2; background: #E8FF00; } .v-more .sheet .s video { position: absolute; inset: 0; }
-  .v-more .sheet .logo { grid-column: span 3; background: #7F7F7C; display: grid; place-items: center; cursor: default; } .v-more .sheet .logo img { width: 62%; height: auto; }
+  .v-more .cast { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; border: 1px solid #080808; background: #080808; } .v-more .cast .t { background: #F6F5F1; }
   /* squares: big equal squares over the whole width, the title standing in the first one so that five make a full grid */
   .v-more .squares { display: block; } .v-more .squares .g { position: relative; }
   .v-more .squares canvas { position: absolute; left: 50%; top: 50%; width: 86.4%; translate: -50% -50%; } .v-more .squares video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -285,7 +285,7 @@
     .v-jump { display: none; }
     .v-more .sec { display: block; } .v-more .side { position: static; padding: 0 0 .8em; }
     .v-more .about dl { grid-template-columns: 1fr; row-gap: 1.2em; } .v-more .g { grid-template-columns: repeat(var(--nm, 2), 1fr); }
-    .v-more .sheet { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 62.5cqw; } .v-more .sheet .t { grid-area: auto !important; } .v-more .sheet .s { grid-row: span 2 !important; } .v-more .sheet .logo { grid-column: span 2 !important; }
+    .v-more .phones { grid-template-columns: repeat(2, 1fr); }
     .v-more .band video { width: 72%; }
     .v-more .end { height: calc(var(--btn) * 2.1); } .v-more .end .name { bottom: calc(var(--btn) + 3 * var(--m)); font-size: 15vw; }
     .v-media { top: calc(var(--btn) + var(--m) * 2); bottom: calc(var(--btn) + var(--m) * 2); left: var(--m); right: var(--m); }
@@ -378,7 +378,8 @@ const PROJECTS = [
   { title: "Out & About", year: "2026", tag: "interfaces", media: "out-and-about", openAt: 28.05, blob: "out-and-about-8efe37af.mp4", ratio: 4 / 3, page: { cue: 39, sections: [
     { name: "About", about: "Plans with friends usually die in the group chat. Out & About splits the day into nine steps and gives each one its own character. They only turn up when something has actually happened: a place is found, a vote closes, everyone says yes.",
       facts: ["App concept", "Interface design, character design, animation", "After Effects"] },
-    { name: "Logo, screens, characters", sheet: true },
+    { name: "Screens", phones: true },
+    { name: "Characters", cast: true },
   ] } },
   { title: "Speaker", year: "2026", tag: "threed", media: "speaker", blob: "speaker-clean-d3ba04bb.mp4", hq: true, grain: { w: 1440, h: 1080, fps: 24, on: [[0, 86], [215, 383], [516, 587], [700, 793]] }, v: 2, ratio: 4 / 3, page: { cue: 39, sections: [
     { name: "About", about: "71m3 is a speaker made to be left out where people can see it. The horn sits at one end, the controls at the other, and nothing gets in between. There are five versions, each with a second colour waiting inside the horn.",
@@ -1156,11 +1157,10 @@ addEventListener("keydown", e => {
 /* ---------- project pages ----------
    A project with a page scrolls on under its film. Each section is one kind of block:
    about: the statement and its facts    film: one video with sound    grids: columns of stills or silent loops
-   band: a photo with one object over it    squares: big equal squares on colour, all painted from one film, with the title in the first    panels: interface panels on colour    palette: the film's colours as moving bars    sheet: logo, screens and characters in one hairline grid
+   band: a photo with one object over it    squares: big equal squares on colour, all painted from one film, with the title in the first    panels: interface panels on colour    palette: the film's colours as moving bars    phones: the logo and the nine screens in order    cast: the nine characters
    A source that starts with "?" is an empty box for work still to come. */
 const FACTS = ["Type", "Role", "Tools"];                      // the same three on every project
-const SHEET = [["Orbit", 1, 4], ["Pip", 2, 1], ["Kit", 2, 3], ["Bram", 3, 3], ["Express", 3, 5], ["Nell", 4, 2], ["Tock", 4, 4], ["Rue", 6, 3], ["Fenn", 6, 5]];
-const SCREENS = [[1, 5], [2, 2], [2, 4], [3, 1], [4, 3], [4, 5], [5, 2], [5, 4], [5, 1]];
+const CAST = ["Orbit", "Pip", "Kit", "Bram", "Express", "Nell", "Tock", "Rue", "Fenn"];      // one per step of the day, in the same order as the screens (phone-1 to phone-9)
 const isClip = s => /(mp4|alpha)$/.test(s);
 /* ".alpha": a clip with a see-through background, so there is no box around it. Safari only shows that in HEVC, the others in VP9.
    The grid plays a small copy, the larger view the full one (-big). */
@@ -1175,7 +1175,8 @@ function block(s) {
   if (s.film) return `<div class="wide" style="--r:${s.r}"><video muted loop playsinline preload="none" data-src="${s.film}" poster="${s.poster}"></video><span class="sq pp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6L18 12L8 18Z"/></svg></span><button class="sq snd" type="button" aria-label="Sound" aria-pressed="false">${vSound.innerHTML}</button></div>`;
   if (s.about) return `<div class="about"><p>${s.about.split(" ").map(w => `<span>${w}</span>`).join(" ")}</p><dl>${s.facts.map((v, i) => `<div><dt>${FACTS[i]}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`;
   if (s.palette) return `<div class="pal">${s.palette.map((c, i) => `<i style="--c:${c};--i:${i}"></i>`).join("")}</div>`;
-  if (s.sheet) return `<div class="sheetbox"><div class="sheet"><div class="t logo" style="grid-area:1/1/auto/span 3"><img src="${PG}out/logo.svg" alt="Out & About logo"></div>${[...SHEET.map(([n, y, x]) => [y, x, tile(`${PG}out/${n}.mp4`, 0, `grid-area:${y}/${x}`)]), ...SCREENS.map(([y, x], i) => [y, x, tile(`${PG}out/screen-${i + 1}.mp4`, 0, `grid-area:${y}/${x}/span 2/auto`, "s")])].sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]).join("")}</div></div>`;
+  if (s.phones) return `<div class="phones"><div class="t logo" style="--r:402/874"><img src="${PG}out/logo.svg" alt="Out & About logo"></div>${CAST.map((_, i) => tile(`${PG}out/phone-${i + 1}.mp4`, "402/874")).join("")}</div>`;
+  if (s.cast) return `<div class="cast">${CAST.map(n => tile(`${PG}out/${n}.mp4`, "4/5")).join("")}</div>`;
   return s.grids.map(g => `<div class="g" style="--n:${g.n};--nm:${g.nm || Math.min(g.n, 2)}">${g.src.map(x => tile(x, g.r)).join("")}</div>`).join("");
 }
 const band = s => `<div class="band"><img src="${s.band.photo}" alt=""><video muted loop playsinline preload="none" poster="${posterOf(s.band.clip)}" data-src="${clipUrl(s.band.clip)}" aria-label="${s.band.alt}"></video></div>`;
